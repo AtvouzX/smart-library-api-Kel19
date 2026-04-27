@@ -100,5 +100,62 @@ export const LoanModel = {
     } finally {
       client.release();
     }
+  },
+
+  async getTopBorrowers() {
+    const query = `
+      WITH member_loan_totals AS (
+        SELECT l.member_id, COUNT(*)::int AS total_loans
+        FROM loans l
+        GROUP BY l.member_id
+      ),
+      favorite_books AS (
+        SELECT
+          l.member_id,
+          l.book_id,
+          COUNT(*)::int AS borrowed_count
+        FROM loans l
+        GROUP BY l.member_id, l.book_id
+      ),
+      ranked_favorite_books AS (
+        SELECT
+          fb.*,
+          ROW_NUMBER() OVER (
+            PARTITION BY fb.member_id
+            ORDER BY fb.borrowed_count DESC, fb.book_id ASC
+          ) AS rn
+        FROM favorite_books fb
+      ),
+      latest_loans AS (
+        SELECT
+          l.*,
+          ROW_NUMBER() OVER (
+            PARTITION BY l.member_id
+            ORDER BY l.id DESC
+          ) AS rn
+        FROM loans l
+      )
+      SELECT
+        m.id AS member_id,
+        m.full_name,
+        m.email,
+        m.member_type,
+        mlt.total_loans,
+        ll.due_date AS last_loan_date,
+        json_build_object(
+          'title', bf.title,
+          'times_borrowed', rfb.borrowed_count
+        ) AS favorite_book
+      FROM member_loan_totals mlt
+      JOIN members m ON m.id = mlt.member_id
+      LEFT JOIN ranked_favorite_books rfb ON rfb.member_id = mlt.member_id AND rfb.rn = 1
+      LEFT JOIN books bf ON bf.id = rfb.book_id
+      LEFT JOIN latest_loans ll ON ll.member_id = mlt.member_id AND ll.rn = 1
+      ORDER BY mlt.total_loans DESC, mlt.member_id ASC
+      LIMIT 3
+    `;
+
+    const result = await pool.query(query);
+    return result.rows;
   }
 };
