@@ -13,6 +13,18 @@ export const BookModel = {
     return result.rows;
   },
 
+  async getById(id) {
+    const query = `
+      SELECT b.*, a.name as author_name, c.name as category_name
+      FROM books b
+      LEFT JOIN authors a ON b.author_id = a.id
+      LEFT JOIN categories c ON b.category_id = c.id
+      WHERE b.id = $1
+    `;
+    const result = await pool.query(query, [id]);
+    return result.rows[0] || null;
+  },
+
   async create(data) {
     const { isbn, title, author_id, category_id, total_copies } = data;
     const query = `
@@ -23,9 +35,26 @@ export const BookModel = {
     return result.rows[0];
   },
 
+  async update(id, data) {
+    const { isbn, title, author_id, category_id, total_copies } = data;
+    const query = `
+      UPDATE books
+      SET isbn = $1,
+          title = $2,
+          author_id = $3,
+          category_id = $4,
+          total_copies = $5,
+          available_copies = LEAST(available_copies, $5)
+      WHERE id = $6
+      RETURNING *
+    `;
+    const result = await pool.query(query, [isbn, title, author_id, category_id, total_copies, id]);
+    return result.rows[0] || null;
+  },
+
   async delete(id) {
-    const query = 'DELETE FROM books WHERE id = $1';
-    await pool.query(query, [id]);
-    return { message: "Buku berhasil dihapus dari sistem." };
+    const query = 'DELETE FROM books WHERE id = $1 RETURNING *';
+    const result = await pool.query(query, [id]);
+    return result.rows[0] || null;
   }
 };
