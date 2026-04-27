@@ -2,14 +2,23 @@ import { pool } from '../config/db.js';
 
 export const BookModel = {
   // Mengambil semua buku dengan nama penulis dan kategori (JOIN)
-  async getAll() {
-    const query = `
+  async getAll(title = null) {
+    let query = `
       SELECT b.*, a.name as author_name, c.name as category_name 
       FROM books b
       LEFT JOIN authors a ON b.author_id = a.id
       LEFT JOIN categories c ON b.category_id = c.id
     `;
-    const result = await pool.query(query);
+
+    const params = [];
+    if (title && title.trim()) {
+      query += ' WHERE b.title ILIKE $1';
+      params.push(`%${title.trim()}%`);
+    }
+
+    query += ' ORDER BY b.title ASC';
+
+    const result = await pool.query(query, params);
     return result.rows;
   },
 
