@@ -22,5 +22,20 @@ export const LoanController = {
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
+  },
+
+  async returnBook(req, res) {
+    try {
+      const result = await LoanModel.returnBook(req.params.id);
+      res.json({
+        message: 'Book returned successfully',
+        data: result
+      });
+    } catch (err) {
+      if (err.message === 'Loan not found') {
+        return res.status(404).json({ error: err.message });
+      }
+      res.status(400).json({ error: err.message });
+    }
   }
 };
